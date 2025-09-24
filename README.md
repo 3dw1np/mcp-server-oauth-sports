@@ -86,6 +86,76 @@ app/
 - Sample resources:
   - `GET /resources/me` returns the first user (for demo/testing)
 
+## SQLite quick commands
+
+The default DB is a local SQLite file at `database.db` in the project root.
+
+Open the database:
+
+```bash
+sqlite3 database.db
+```
+
+Inside the `sqlite3` prompt:
+
+- List tables
+  ```sql
+  .tables
+  ```
+
+- Show the schema for the `users` table
+  ```sql
+  .schema users
+  ```
+
+- Preview rows from `users`
+  ```sql
+  SELECT id, email, provider, expires_at, created_at, updated_at FROM users LIMIT 10;
+  ```
+
+- Drop the `users` table (careful: destructive)
+  ```sql
+  DROP TABLE IF EXISTS users;
+  ```
+
+- Quit sqlite3
+  ```sql
+  .quit
+  ```
+
+Non-interactive CLI examples (one-liners):
+
+```bash
+# List tables
+sqlite3 database.db '.tables'
+
+# Show users schema
+sqlite3 database.db '.schema users'
+
+# Preview a few rows
+sqlite3 -header -column database.db "SELECT id, email, provider, expires_at, created_at, updated_at FROM users LIMIT 10;"
+
+# Drop users table (destructive!)
+sqlite3 database.db "DROP TABLE IF EXISTS users;"
+```
+
+### Simulate a token near expiration
+
+To trigger the background refresh without waiting, you can set `expires_at` to NULL for a user who has a `refresh_token`. The loop in `app/main.py` treats `expires_at IS NULL AND refresh_token IS NOT NULL` as needing a refresh.
+
+Replace the email below with an existing Strava-linked user in your DB:
+
+```bash
+# Force token refresh by making expires_at NULL (requires refresh_token to be present)
+sqlite3 database.db "UPDATE users SET expires_at = NULL WHERE email = 'your_user@example.com';"
+
+# Alternatively, set expires_at to 30 seconds from now (also triggers near-expiration)
+sqlite3 database.db "UPDATE users SET expires_at = datetime('now', '+30 seconds') WHERE email = 'your_user@example.com';"
+
+# Verify
+sqlite3 -header -column database.db "SELECT email, expires_at, refresh_token FROM users WHERE email = 'your_user@example.com';"
+```
+
 ## Notes
 
 - Token persistence fields on `User` include: `access_token`, `refresh_token`, `expires_at`, and timestamps.

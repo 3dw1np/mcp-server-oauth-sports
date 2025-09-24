@@ -41,6 +41,7 @@ def apply_token_to_user(user: User, token: dict[str, Any]) -> None:
         user.expires_at = datetime.fromtimestamp(int(token["expires_at"]), tz=timezone.utc)
     elif token.get("expires_in"):
         user.expires_at = datetime.now(tz=timezone.utc) + timedelta(seconds=int(token["expires_in"]))
+    
     user.updated_at = datetime.now(tz=timezone.utc)
 
 
