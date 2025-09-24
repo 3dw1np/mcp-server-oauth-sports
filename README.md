@@ -74,6 +74,7 @@ app/
 ## Usage
 
 - Health check: `GET /health`
+- Strava Login page: `GET /auth/login` (HTML page with "Connect with Strava" and demo form)
 - Login (bootstrap token): `POST /auth/login` with form fields `username`, `password` returns `{ "access_token": "testtoken" }`
 - Protected route: `GET /me` with header `Authorization: Bearer testtoken`
 - OAuth flow (mocked):

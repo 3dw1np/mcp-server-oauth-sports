@@ -16,7 +16,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Strava OAuth Backend", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="MCP Server OAuth Sports", version="0.1.0", lifespan=lifespan)
 
 # CORS (adjust origins as needed)
 app.add_middleware(
