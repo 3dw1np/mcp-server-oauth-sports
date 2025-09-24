@@ -7,7 +7,7 @@ def get_or_create_user_by_email(db: Session, email: str) -> User:
     user = db.query(User).filter(User.email == email).first()
     if user:
         return user
-    user = User(email=email, hashed_password="not-used")
+    user = User(email=email)
     db.add(user)
     db.commit()
     db.refresh(user)
