@@ -1,15 +1,12 @@
-from fastapi import APIRouter, Depends
-from fastapi.security import OAuth2PasswordRequestForm
+from fastapi import APIRouter
 from fastapi.responses import HTMLResponse
-
-from app.schemas.auth import Token
 
 router = APIRouter()
 
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page() -> HTMLResponse:
-    # Simple HTML page offering a Strava connect button and a fallback username/password form
+    # Simple HTML page offering a Strava connect button
     html = """
     <!doctype html>
     <html lang=\"en\">
@@ -34,32 +31,29 @@ async def login_page() -> HTMLResponse:
     <body>
       <div class=\"container\"> 
         <h1>Welcome</h1>
-        <p class=\"muted\">Connect your Strava account or sign in with a demo form.</p>
-        <div class=\"actions\">
-          <a class=\"btn btn-strava\" href=\"/oauth/authorize\">🏃 Connect with Strava</a>
+        <p class=\"muted\">Connect your Strava account</p>
+        <div class=\"actions\"> 
+          <a class=\"btn btn-strava\" href=\"#\" onclick=\"openAuthorizePopup(event)\">🏃 Connect with Strava</a>
         </div>
-        <form method=\"post\" action=\"/auth/login\"> 
-          <div class=\"field\">
-            <label for=\"username\">Username</label>
-            <input id=\"username\" name=\"username\" type=\"text\" placeholder=\"demo@example.com\" required />
-          </div>
-          <div class=\"field\">
-            <label for=\"password\">Password</label>
-            <input id=\"password\" name=\"password\" type=\"password\" placeholder=\"••••••••\" required />
-          </div>
-          <div class=\"actions\">
-            <button class=\"btn btn-primary\" type=\"submit\">Sign in</button>
-          </div>
-          <p class=\"muted\">This demo form accepts any credentials and returns a static token.</p>
-        </form>
       </div>
-    </body>
+      <script>
+        async function openAuthorizePopup(event) {
+          try {
+            const res = await fetch('/oauth/authorize');
+            if (!res.ok) throw new Error('Failed to get authorize_url');
+            const data = await res.json();
+            const url = data.authorize_url || '';
+            const w = window.open(url, 'stravaAuth', 'width=520,height=640,menubar=no,toolbar=no,location=no,status=no');
+            if (!w) {
+              alert('Please allow popups to continue to Strava authorization.');
+              // Fallback: redirect current window
+              window.location.href = url;
+            }
+          } catch (err) {
+            alert('Error opening authorization: ' + (err && err.message ? err.message : String(err)));
+          }
+        }
+      </script>
     </html>
     """
     return HTMLResponse(content=html)
-
-
-@router.post("/login", response_model=Token)
-async def login(form_data: OAuth2PasswordRequestForm = Depends()) -> Token:
-    # For bootstrap only: any username/password returns a static token
-    return Token(access_token="testtoken", token_type="bearer")
