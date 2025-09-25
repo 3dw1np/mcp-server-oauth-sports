@@ -11,6 +11,7 @@ from app.api.routes.health import router as health_router
 from app.api.routes.account_linking import router as account_linking_router
 from app.api.routes.oauth import router as oauth_router
 from app.api.routes.resources import router as resources_router
+from app.api.routes.strava import router as strava_router
 from app.models.user import User
 from app.services.authlib_client import refresh_user_token_async
 
@@ -120,3 +121,4 @@ app.include_router(health_router, tags=["health"])
 app.include_router(account_linking_router, prefix="/account-linking", tags=["account-linking"]) 
 app.include_router(oauth_router, prefix="/oauth", tags=["oauth"]) 
 app.include_router(resources_router, tags=["resources"]) 
+app.include_router(strava_router, prefix="/strava", tags=["strava"]) 

@@ -14,7 +14,7 @@ router = APIRouter()
 
 
 @router.get("/authorize")
-async def authorize(scope: str = Query("read")) -> dict[str, Any]:
+async def authorize(scope: str = Query("read,activity:read")) -> dict[str, Any]:
     if not (config.STRAVA_CLIENT_ID and config.STRAVA_REDIRECT_URI):
         raise HTTPException(status_code=500, detail="OAuth environment not configured")
 
