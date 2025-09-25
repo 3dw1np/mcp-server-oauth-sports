@@ -5,7 +5,7 @@ from typing import Any, Optional
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from sqlalchemy.orm import Session
 
-from app.core import config
+from app.core import app_config
 from app.models.user import User
 
 AUTH_URL = "https://www.strava.com/oauth/authorize"
@@ -14,8 +14,8 @@ TOKEN_URL = "https://www.strava.com/oauth/token"
 
 def make_async_client(token: Optional[dict] = None) -> AsyncOAuth2Client:
     return AsyncOAuth2Client(
-        client_id=config.STRAVA_CLIENT_ID,
-        client_secret=config.STRAVA_CLIENT_SECRET,
+        client_id=app_config.STRAVA_CLIENT_ID,
+        client_secret=app_config.STRAVA_CLIENT_SECRET,
         token=token,
         timeout=20,
     )
@@ -55,8 +55,8 @@ async def refresh_user_token_async(db: Session, user: User) -> Optional[dict[str
     new_token = await client.refresh_token(
         TOKEN_URL,
         refresh_token=user.refresh_token,
-        client_id=config.STRAVA_CLIENT_ID,
-        client_secret=config.STRAVA_CLIENT_SECRET,
+        client_id=app_config.STRAVA_CLIENT_ID,
+        client_secret=app_config.STRAVA_CLIENT_SECRET,
     )
     if new_token:
         apply_token_to_user(user, new_token)

@@ -1,4 +1,7 @@
-fastapi>=0.110.0
+# FastAPI and FastMCP dependencies
+fastapi==0.117.1
+fastapi-mcp==0.4.0
+fastmcp==2.12.3  # MCP server implementation
 uvicorn[standard]>=0.23.0
 sqlalchemy>=2.0.0
 httpx>=0.24.0

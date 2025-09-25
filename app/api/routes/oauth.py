@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 import httpx
 
-from app.core import config
+from app.core import app_config
 from app.core.db import get_db
 from app.services.user_service import get_or_create_user_by_email
 from app.services.authlib_client import make_async_client, apply_token_to_user, TOKEN_URL
@@ -15,12 +15,12 @@ router = APIRouter()
 
 @router.get("/authorize")
 async def authorize(scope: str = Query("read,activity:read")) -> dict[str, Any]:
-    if not (config.STRAVA_CLIENT_ID and config.STRAVA_REDIRECT_URI):
+    if not (app_config.STRAVA_CLIENT_ID and app_config.STRAVA_REDIRECT_URI):
         raise HTTPException(status_code=500, detail="OAuth environment not configured")
 
     params = {
-        "client_id": config.STRAVA_CLIENT_ID,
-        "redirect_uri": config.STRAVA_REDIRECT_URI,
+        "client_id": app_config.STRAVA_CLIENT_ID,
+        "redirect_uri": app_config.STRAVA_REDIRECT_URI,
         "response_type": "code",
         "scope": scope,
     }
@@ -31,17 +31,17 @@ async def authorize(scope: str = Query("read,activity:read")) -> dict[str, Any]:
 
 @router.get("/callback")
 async def callback(code: str, db: Session = Depends(get_db)) -> dict[str, Any]:
-    if not (config.STRAVA_CLIENT_ID and config.STRAVA_CLIENT_SECRET and config.STRAVA_REDIRECT_URI):
+    if not (app_config.STRAVA_CLIENT_ID and app_config.STRAVA_CLIENT_SECRET and app_config.STRAVA_REDIRECT_URI):
         raise HTTPException(status_code=500, detail="OAuth environment not configured")
     try:
         client = make_async_client()
         token_data = await client.fetch_token(
             TOKEN_URL,
             code=code,
-            redirect_uri=config.STRAVA_REDIRECT_URI,
+            redirect_uri=app_config.STRAVA_REDIRECT_URI,
             grant_type="authorization_code",
-            client_id=config.STRAVA_CLIENT_ID,
-            client_secret=config.STRAVA_CLIENT_SECRET,
+            client_id=app_config.STRAVA_CLIENT_ID,
+            client_secret=app_config.STRAVA_CLIENT_SECRET,
             auth=None,  # send client credentials in body (Strava requirement)
         )
         # Persist token_data to DB

@@ -3,7 +3,7 @@ from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-from app.core.config import DATABASE_URL
+from app.core.app_config import DATABASE_URL
 
 # SQLite specific flag
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}

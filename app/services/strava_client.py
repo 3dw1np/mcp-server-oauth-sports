@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 import httpx
 
-from app.core import config
+from app.core import app_config
 from app.models.user import User
 from app.services.authlib_client import (
     make_async_client as _make_async_client,

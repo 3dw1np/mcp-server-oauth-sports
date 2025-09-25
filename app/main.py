@@ -2,18 +2,30 @@ from contextlib import asynccontextmanager
 import contextlib
 import asyncio
 from datetime import datetime, timezone
-from fastapi import FastAPI
+from typing import Dict, Any, List
+
+from fastapi import FastAPI, Query, Path, Depends
+from fastapi_mcp import FastApiMCP
 from fastapi.middleware.cors import CORSMiddleware
-import logging
 
 from app.core.db import init_db, SessionLocal
+# MCP resources are no longer needed as FastApiMCP converts FastAPI endpoints automatically
+from app.core.mcp_config import get_mcp_config
 from app.api.routes.health import router as health_router
 from app.api.routes.account_linking import router as account_linking_router
 from app.api.routes.oauth import router as oauth_router
-from app.api.routes.resources import router as resources_router
 from app.api.routes.strava import router as strava_router
 from app.models.user import User
 from app.services.authlib_client import refresh_user_token_async
+from app.services.strava_client import (
+    get_recent_activities as svc_get_recent_activities,
+    get_activity as svc_get_activity,
+    get_athlete as svc_get_athlete,
+)
+from app.schemas.strava import StravaActivity, StravaAthlete
+
+import uvicorn
+import logging
 
 REFRESH_INTERVAL_SECONDS = 300  # every 5 minutes
 REFRESH_LEEWAY_SECONDS = 15 * 60  # refresh if expiring within 15 minutes
@@ -105,7 +117,152 @@ async def lifespan(app: FastAPI):
     logger.info("Token refresh loop task stopped")
 
 
-app = FastAPI(title="MCP Server OAuth Sports", version="0.1.0", lifespan=lifespan)
+# Get MCP configuration
+mcp_config = get_mcp_config()
+
+# Create FastAPI app with detailed OpenAPI metadata
+app = FastAPI(
+    title=f"Strava OAuth API - {mcp_config.name}",
+    description="API for Strava OAuth integration with MCP support",
+    version=mcp_config.version,
+    lifespan=lifespan,
+    openapi_tags=[
+        {"name": "strava", "description": "Strava data endpoints"},
+        {"name": "activities", "description": "Endpoints for accessing Strava activities"},
+        {"name": "athlete", "description": "Endpoints for accessing Strava athlete data"},
+        {"name": "health", "description": "Health check endpoint"},
+        {"name": "oauth", "description": "OAuth authentication endpoints"},
+        {"name": "account-linking", "description": "Account linking endpoints"}
+    ],
+    docs_url="/docs",
+    redoc_url="/redoc"
+)
+
+# Note: FastApiMCP instance will be created after endpoints are defined
+
+# Bind concrete read functions for MCP resources
+def _get_active_strava_user():
+    db = SessionLocal()
+    try:
+        user = (
+            db.query(User)
+            .filter(User.provider == "strava")
+            .filter(User.access_token.isnot(None))
+            .order_by(User.id.asc())
+            .first()
+        )
+        if not user:
+            raise RuntimeError("No active Strava user found. Connect a Strava account first.")
+        return db, user
+    except Exception:
+        db.close()
+        raise
+
+
+async def _read_strava_activities(limit: int = 10):
+    db, user = _get_active_strava_user()
+    try:
+        items = await svc_get_recent_activities(db, user, limit=limit)
+        return {"items": items, "total": len(items), "limit": limit, "offset": 0}
+    finally:
+        db.close()
+
+
+async def _read_strava_activity(activity_id: int):
+    db, user = _get_active_strava_user()
+    try:
+        return await svc_get_activity(db, user, activity_id=activity_id)
+    finally:
+        db.close()
+
+
+async def _read_strava_athlete():
+    db, user = _get_active_strava_user()
+    try:
+        return await svc_get_athlete(db, user)
+    finally:
+        db.close()
+
+# Response models are already imported at the top of the file
+
+# Create FastAPI endpoints for MCP resources with explicit response models
+@app.get(
+    "/strava/activities",
+    operation_id="read_strava_activities",
+    tags=["strava", "activities"], 
+    summary="Get Strava activities", 
+    description="Returns a collection of Strava activities",
+    response_model=Dict[str, Any]  # Using Dict for the collection response
+)
+async def read_strava_activities(limit: int = 10):
+    return await _read_strava_activities(limit=limit)
+
+@app.get(
+    "/strava/activities/{activity_id}",
+    operation_id="read_strava_activity",
+    tags=["strava", "activities"], 
+    summary="Get Strava activity", 
+    description="Returns details for a specific Strava activity",
+    response_model=StravaActivity
+)
+async def read_strava_activity(activity_id: int):
+    return await _read_strava_activity(activity_id=activity_id)
+
+@app.get(
+    "/strava/athlete",
+    operation_id="read_strava_athlete",
+    tags=["strava", "athlete"], 
+    summary="Get Strava athlete", 
+    description="Returns the Strava athlete profile",
+    response_model=StravaAthlete
+)
+async def read_strava_athlete():
+    return await _read_strava_athlete()
+
+# Add a simple test endpoint to verify MCP is working
+@app.get(
+    "/test",
+    operation_id="test_endpoint",
+    tags=["test"],
+    summary="Test endpoint",
+    description="Simple test endpoint to verify MCP integration"
+)
+async def test_endpoint():
+    return {"message": "Hello from MCP!", "status": "working"}
+
+# Create FastApiMCP instance AFTER endpoints are defined
+mcp = FastApiMCP(
+    app, 
+    name=f"mcp-{mcp_config.name}",
+    description=mcp_config.description,
+    # Don't filter anything - include all endpoints
+    # include_operations=["read_strava_activities", "read_strava_activity", "read_strava_athlete", "test_endpoint"],
+    # Include detailed schema information
+    describe_full_response_schema=True,
+    # Forward authorization headers
+    headers=["authorization"]
+)
+
+# Set up more detailed logging for MCP
+logging.getLogger("fastapi_mcp").setLevel(logging.DEBUG)
+logging.getLogger("mcp").setLevel(logging.DEBUG)
+
+# Log available routes before mounting
+logger.info("Available FastAPI routes before MCP mounting:")
+for route in app.routes:
+    logger.info(f"Route: {route.path}, methods: {route.methods if hasattr(route, 'methods') else 'N/A'}")
+
+# Verify FastApiMCP tool generation
+logger.info(f"FastApiMCP successfully created with tools for MCP integration")
+
+# Mount the MCP server directly to the FastAPI app
+logger.info("Mounting MCP HTTP transport...")
+mcp.mount_http()  # For HTTP transport
+
+# Log available routes after mounting
+logger.info("Available FastAPI routes after MCP mounting:")
+for route in app.routes:
+    logger.info(f"Route: {route.path}, methods: {route.methods if hasattr(route, 'methods') else 'N/A'}")
 
 # CORS (adjust origins as needed)
 app.add_middleware(
@@ -120,5 +277,7 @@ app.add_middleware(
 app.include_router(health_router, tags=["health"]) 
 app.include_router(account_linking_router, prefix="/account-linking", tags=["account-linking"]) 
 app.include_router(oauth_router, prefix="/oauth", tags=["oauth"]) 
-app.include_router(resources_router, tags=["resources"]) 
 app.include_router(strava_router, prefix="/strava", tags=["strava"]) 
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)
